@@ -10,6 +10,7 @@ library(gridExtra)
 library(cowplot)
 library(vegan)
 library(ggtext)
+library(litedown)
 
 
 theme_set(theme_bw(12))
@@ -136,13 +137,32 @@ baci.tot.1<-anpp.2%>%
   pivot_wider(names_from = period, values_from = anpp)%>%
   mutate(Resistance=(During-Before)/Before,
          Resilience=(After-Before)/Before,
-         Recovery=(After-During)/During)
+         Recovery=(After-During)/During,
+         Recovery2=Before/After)
+
+#considering other metrics
+# lloret2011<-anpp.2%>%
+#   select(-year) %>% 
+#   pivot_wider(names_from = period, values_from = anpp)%>%
+#   mutate(Resistance=During/Before,
+#          RelResilience=((After-During)/(Before-During))*(1-(During/Before)),
+#          Recovery=After/During,
+#          Resileince=After/Before)%>% 
+#   pivot_longer(cols= Resistance:Resileince, names_to = "variable", values_to = "val") |> 
+#   group_by(drt, variable)%>%
+#   summarise(mean= mean(val, na.rm=T), sdev=sd(val, na.rm=T), n=length(val)) %>% 
+#   mutate(se=sdev/sqrt(8))
+# 
+# ggplot(data=lloret2011, aes(x=drt, y=mean))+
+#   geom_bar(stat='identity')+
+#   geom_errorbar(aes(ymin=mean-se, ymax=mean+se))+
+#   facet_wrap(~variable)
 
 baci.tot.2<-baci.tot.1%>%
-  pivot_longer(cols= After:Recovery, names_to = "variable", values_to = "val")
+  pivot_longer(cols= After:Recovery2, names_to = "variable", values_to = "val")
 
 #write NPP and resist_recovery for SAS analyses
-#write.csv(baci.tot.2, 'C://Users//mavolio2//Dropbox//Konza Research//CEE_Part2//Analyses in SAS//ResitResil.csv', row.names =F )
+#write.csv(baci.tot.2, 'C://Users//mavolio2//Dropbox//Konza Research//CEE_Part2//Analyses in SAS//ResitResil2026.csv', row.names =F )
 
 #write.csv(NPP, 'C://Users//mavolio2//Dropbox//Konza Research//CEE_Part2//Analyses in SAS//NPP_2015_2016.csv', row.names=F)
 
@@ -158,13 +178,13 @@ MechData<-baci.tot.1 %>%
   left_join(otherstems) %>% 
   filter(drt %in% c('PD-D', 'C-D'))
 
-mresist<-lm(Resistance~wp2015+AndroResistStems+AndroResistBiomass+RichResist+SorgResistBiomass+SorgResistStems+OtherResistBiomass+OtherResistStems, data=MechData)
+mresist<-lm(Resistance~wp2015+AndroResistStems+AndroResistBiomass+RichResist+SorgResistBiomass+SorgResistStems, data=MechData)
 vif(mresist)
 summary(mresist)
 calc.relimp(mresist)
 
 
-mrecov<-lm(Recovery~wp2016+AndroRecoverStems+AndroRecoverBiomass+RichRecover+SorgRecoverBiomass+SorgRecoverStems+OtherRecoverBiomass+OtherRecoverStems, data=MechData)
+mrecov<-lm(Recovery~wp2016+AndroRecoverStems+AndroRecoverBiomass+RichRecover+SorgRecoverBiomass+SorgRecoverStems, data=MechData)
 vif(mrecov)
 summary(mrecov)
 calc.relimp(mrecov)
@@ -243,7 +263,7 @@ anpp.resist<-ggplot(data=subset(baci.tot.3, variable == "Resistance"), aes(x=drt
   geom_errorbar(aes(ymin=mean-se, ymax=mean+se), width=.1) +
   geom_hline(aes(yintercept = 0)) +
   scale_x_discrete(limits=c("C-C", 'PD-C', 'C-D', 'PD-D'), labels=c("C->C", "D->C", "C->D", "D->D"))+
-  ylab("ANPP % Change")+
+  ylab("ANPP Resistance")+
   scale_fill_manual(values=c('blue', 'dodgerblue','orange', 'red'), limits=c("C-C", 'PD-C', 'C-D', 'PD-D'), labels=c("C->C", "D->C", "C->D", "D->D")) +
   xlab("")+
   theme_bw(12)+
@@ -258,7 +278,7 @@ anpp.recov<-ggplot(data=subset(baci.tot.3, variable == "Recovery"), aes(x=drt, y
   geom_col(aes(y=mean), width = .5, color = 'black')+ 
   geom_errorbar(aes(ymin=mean-se, ymax=mean+se), width=.1) +
   scale_x_discrete(limits=c("C-C", 'PD-C', 'C-D', 'PD-D'), labels=c("C->C", "D->C", "C->D", "D->D"))+
-  ylab("ANPP % Change")+
+  ylab("ANPP Recovery")+
   scale_fill_manual(values=c('blue', 'dodgerblue','orange', 'red'), limits=c("C-C", 'PD-C', 'C-D', 'PD-D'), labels=c("C->C", "D->C", "C->D", "D->D")) +
   xlab("")+
   theme_bw(12)+
@@ -270,34 +290,34 @@ anpp.recov<-ggplot(data=subset(baci.tot.3, variable == "Recovery"), aes(x=drt, y
 anpp.recov
 
 #regression figures
-wp2015<-
-  ggplot(data=MechData, aes(x=wp2015, y=Resistance, color=drt))+
-  geom_point(size=3)+
-  scale_color_manual(name="Treatment", breaks=c('C-C','PD-C','C-D','PD-D'), labels=c("C->C", "D->C", "C->D", "D->D"), values=c('blue', 'dodgerblue','orange', 'red'))+
-  ylab('ANPP Resistance')+
-  xlab('Water Potential')+
-  theme(panel.grid.major = element_blank(), panel.grid.minor = element_blank())+
-  geom_smooth( method='lm', se=T, color="black")+
-  labs(color="")
-wp2015
-
-
-wp2016<-
-  ggplot(data=MechData, aes(x=wp2016, y=Recovery, color=drt))+
-  geom_point(size=3)+
-  scale_color_manual(name="Treatment", breaks=c('C-C','PD-C','C-D','PD-D'), labels=c("C->C", "D->C", "C->D", "D->D"), values=c('blue', 'dodgerblue','orange', 'red'))+
-  ylab('ANPP Recovery')+
-  xlab('Water Potential')+
-  theme(panel.grid.major = element_blank(), panel.grid.minor = element_blank())+
-  geom_smooth( method='lm', se=T, color="black", linetype=3)
-wp2016
+# wp2015<-
+#   ggplot(data=MechData, aes(x=wp2015, y=Resistance, color=drt))+
+#   geom_point(size=3)+
+#   scale_color_manual(name="Treatment", breaks=c('C-C','PD-C','C-D','PD-D'), labels=c("C->C", "D->C", "C->D", "D->D"), values=c('blue', 'dodgerblue','orange', 'red'))+
+#   ylab('ANPP Resistance')+
+#   xlab('Water Potential')+
+#   theme(panel.grid.major = element_blank(), panel.grid.minor = element_blank())+
+#   geom_smooth( method='lm', se=T, color="black")+
+#   labs(color="")
+# wp2015
+# 
+# 
+# wp2016<-
+#   ggplot(data=MechData, aes(x=wp2016, y=Recovery, color=drt))+
+#   geom_point(size=3)+
+#   scale_color_manual(name="Treatment", breaks=c('C-C','PD-C','C-D','PD-D'), labels=c("C->C", "D->C", "C->D", "D->D"), values=c('blue', 'dodgerblue','orange', 'red'))+
+#   ylab('ANPP Recovery')+
+#   xlab('Water Potential')+
+#   theme(panel.grid.major = element_blank(), panel.grid.minor = element_blank())+
+#   geom_smooth( method='lm', se=T, color="black", linetype=3)
+# wp2016
 
 AndrobiomassResist<-
   ggplot(data=MechData, aes(x=AndroResistBiomass, y=Resistance, color=drt))+
   geom_point(size=3)+
   scale_color_manual(name="Treatment", breaks=c('C-C','PD-C','C-D','PD-D'), labels=c("C->C", "D->C", "C->D", "D->D"), values=c('blue', 'dodgerblue','orange', 'red'))+
-  ylab('ANPP % Change')+
-  xlab('% Change in <i>A. gerardii<i> Biomass')+
+  ylab('ANPP Resistance')+
+  xlab('Change in <i>A. gerardii</i> Biomass (g m<sup>-2</sup>)')+
   theme(panel.grid.major = element_blank(), panel.grid.minor = element_blank(), axis.title.x = ggtext::element_markdown())+
   geom_smooth( method='lm', se=T, color="black")
 AndrobiomassResist
@@ -306,8 +326,8 @@ AndrobiomassRecover<-
   ggplot(data=MechData, aes(x=AndroRecoverBiomass , y=Recovery, color=drt))+
   geom_point(size=3)+
   scale_color_manual(name="Treatment", breaks=c('C-C','PD-C','C-D','PD-D'), labels=c("C->C", "D->C", "C->D", "D->D"), values=c('blue', 'dodgerblue','orange', 'red'))+
-  ylab('ANPP % Change')+
-  xlab('% Change in <i>A. gerardii<i> Biomass')+
+  ylab('ANPP Recovery')+
+  xlab('Change in <i>A. gerardii</i> Biomass (g m<sup>-2</sup>)')+
   theme(panel.grid.major = element_blank(), panel.grid.minor = element_blank(), axis.title.x = ggtext::element_markdown())+
   geom_smooth( method='lm', se=T, color="black")
 AndrobiomassRecover
@@ -316,8 +336,8 @@ SorgbiomassResist<-
   ggplot(data=MechData, aes(x=SorgResistBiomass, y=Resistance, color=drt))+
   geom_point(size=3)+
   scale_color_manual(name="Treatment", breaks=c('C-C','PD-C','C-D','PD-D'), labels=c("C->C", "D->C", "C->D", "D->D"), values=c('blue', 'dodgerblue','orange', 'red'))+
-  ylab('ANPP % Change')+
-  xlab('% Change in <i>S. nutans<i> Biomass')+
+  ylab('ANPP Resistance')+
+  xlab('Change in <i>S. nutans</i> Biomass (g m<sup>-2</sup>)')+
   theme(panel.grid.major = element_blank(), panel.grid.minor = element_blank(), axis.title.x=ggtext::element_markdown())+
   geom_smooth( method='lm', se=T, color="black")
 SorgbiomassResist
@@ -336,8 +356,8 @@ AndroStemRecover<-
   ggplot(data=MechData, aes(x=AndroRecoverStems , y=Recovery, color=drt))+
   geom_point(size=3)+
   scale_color_manual(name="Treatment", breaks=c('C-C','PD-C','C-D','PD-D'), labels=c("C->C", "D->C", "C->D", "D->D"), values=c('blue', 'dodgerblue','orange', 'red'))+
-  ylab('Stems % Change')+
-  xlab('% Change in <i>A. gerardii<i> Stems')+
+  ylab('ANPP Recovery')+
+  xlab('Change in <i>A. gerardii</i> Stem Number')+
   theme(panel.grid.major = element_blank(), panel.grid.minor = element_blank(), axis.title.x = ggtext::element_markdown())+
   geom_smooth( method='lm', se=T, color="black")
 AndroStemRecover
@@ -347,11 +367,11 @@ Fig3<-ggarrange(npp2015, anpp.resist, SorgbiomassResist,AndrobiomassResist, nrow
                   x = c(0, 0, 0.5, 0.5), y = c(1, 0.5, 1, 0.5))
 Fig3
 
-ggsave('C://Users//mavolio2//Dropbox//Konza Research//CEE_Part2//Manuscript//Fig3_Feb18.jpeg', Fig3, width=8, height=8, units='in')
+ggsave('C://Users//mavolio2//Dropbox//Konza Research//CEE_Part2//Manuscript//Fig3_Dec2.jpeg', Fig3, width=8, height=8, units='in')
 
 Fig4<-ggarrange(npp2016, anpp.recov, AndroStemRecover,AndrobiomassRecover, nrow=2, ncol=2, common.legend = T, legend='bottom')+
   draw_plot_label(label = c("A)", "C)", "B)", 'D)'), size = 12,
                   x = c(0, 0, 0.5, 0.5), y = c(1, 0.5, 1, 0.5))
 Fig4
 
-ggsave('C://Users//mavolio2//Dropbox//Konza Research//CEE_Part2//Manuscript//Fig4_Feb18.jpeg', Fig4, width=8, height=8, units='in')
+ggsave('C://Users//mavolio2//Dropbox//Konza Research//CEE_Part2//Manuscript//Fig4_Dec2.jpeg', Fig4, width=8, height=8, units='in')
